@@ -1,0 +1,184 @@
+﻿<?xml version="1.0" encoding="UTF-8"?>
+<DataCompositionSchema xmlns="http://v8.1c.ru/8.1/data-composition-system/schema" xmlns:dcscom="http://v8.1c.ru/8.1/data-composition-system/common" xmlns:dcscor="http://v8.1c.ru/8.1/data-composition-system/core" xmlns:dcsset="http://v8.1c.ru/8.1/data-composition-system/settings" xmlns:v8="http://v8.1c.ru/8.1/data/core" xmlns:v8ui="http://v8.1c.ru/8.1/data/ui" xmlns:xs="http://www.w3.org/2001/XMLSchema" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">
+	<dataSource>
+		<name>ИсточникДанных1</name>
+		<dataSourceType>Local</dataSourceType>
+	</dataSource>
+	<dataSet xsi:type="DataSetQuery">
+		<name>НаборДанных1</name>
+		<field xsi:type="DataSetFieldField">
+			<dataPath>ОснованиеАренды</dataPath>
+			<field>ОснованиеАренды</field>
+			<title xsi:type="v8:LocalStringType">
+				<v8:item>
+					<v8:lang>ru</v8:lang>
+					<v8:content>Основание аренды</v8:content>
+				</v8:item>
+			</title>
+		</field>
+		<field xsi:type="DataSetFieldField">
+			<dataPath>Автор</dataPath>
+			<field>Автор</field>
+		</field>
+		<field xsi:type="DataSetFieldField">
+			<dataPath>Оплачено</dataPath>
+			<field>Оплачено</field>
+			<title xsi:type="v8:LocalStringType">
+				<v8:item>
+					<v8:lang>ru</v8:lang>
+					<v8:content>Оплачено</v8:content>
+				</v8:item>
+			</title>
+		</field>
+		<field xsi:type="DataSetFieldField">
+			<dataPath>Магазин</dataPath>
+			<field>Магазин</field>
+		</field>
+		<field xsi:type="DataSetFieldField">
+			<dataPath>СрокОплаты</dataPath>
+			<field>СрокОплаты</field>
+		</field>
+		<field xsi:type="DataSetFieldField">
+			<dataPath>СуммаКОплате</dataPath>
+			<field>СуммаКОплате</field>
+		</field>
+		<field xsi:type="DataSetFieldField">
+			<dataPath>Долг</dataPath>
+			<field>Долг</field>
+			<title xsi:type="v8:LocalStringType">
+				<v8:item>
+					<v8:lang>ru</v8:lang>
+					<v8:content>Долг</v8:content>
+				</v8:item>
+			</title>
+		</field>
+		<field xsi:type="DataSetFieldField">
+			<dataPath>СтатусОплаты</dataPath>
+			<field>СтатусОплаты</field>
+			<title xsi:type="v8:LocalStringType">
+				<v8:item>
+					<v8:lang>ru</v8:lang>
+					<v8:content>Статус оплаты</v8:content>
+				</v8:item>
+			</title>
+		</field>
+		<dataSource>ИсточникДанных1</dataSource>
+		<query>ВЫБРАТЬ
+    Аренды.ОснованиеАренды КАК ОснованиеАренды,
+    Аренды.Автор КАК Автор,
+    Аренды.Магазин КАК Магазин,
+    Аренды.СрокОплаты КАК СрокОплаты,
+    Аренды.СуммаКОплате КАК СуммаКОплате,
+    ЕСТЬNULL(Оплата.СуммаОплаты, 0) КАК Оплачено,
+     Аренды.СуммаКОплате
+        - ЕСТЬNULL(Оплата.СуммаОплаты, 0) КАК Долг,
+    ВЫБОР
+        КОГДА Аренды.СуммаКОплате &lt;= 0
+            ТОГДА "Не заполнена сумма"
+        КОГДА ЕСТЬNULL(Оплата.СуммаОплаты, 0)
+                &gt;= Аренды.СуммаКОплате
+            ТОГДА "Оплачено"
+        КОГДА Аренды.СрокОплаты = ДАТАВРЕМЯ(1, 1, 1)
+            ТОГДА "Не заполнен срок"
+        КОГДА Аренды.СрокОплаты
+                &lt; НАЧАЛОПЕРИОДА(&amp;ДатаПроверки, ДЕНЬ)
+            ТОГДА "Просрочено"
+        КОГДА Аренды.СрокОплаты &lt;= ДОБАВИТЬКДАТЕ(НАЧАЛОПЕРИОДА(&amp;ДатаПроверки, ДЕНЬ),ДЕНЬ,1)
+            ТОГДА "Скоро оплата"
+        ИНАЧЕ "Ожидает оплаты"
+    КОНЕЦ КАК СтатусОплаты
+ИЗ
+    (ВЫБРАТЬ
+        Аренда.Ссылка КАК ОснованиеАренды,
+        Аренда.Автор КАК Автор,
+        Аренда.Магазин КАК Магазин,
+        Аренда.СрокОплаты КАК СрокОплаты,
+        Аренда.СуммаКОплате КАК СуммаКОплате
+    ИЗ
+        Документ.АрендаПолок КАК Аренда
+    ГДЕ
+        Аренда.ПометкаУдаления = ЛОЖЬ
+
+    ОБЪЕДИНИТЬ ВСЕ
+
+    ВЫБРАТЬ
+        Продление.Ссылка,
+        Продление.Автор,
+        Продление.Магазин,
+        Продление.СрокОплаты,
+        Продление.СуммаКОплате
+    ИЗ
+        Документ.ПродлениеАренды КАК Продление
+    ГДЕ
+        Продление.ПометкаУдаления = ЛОЖЬ) КАК Аренды
+
+    ЛЕВОЕ СОЕДИНЕНИЕ РегистрСведений.ОплатаАренды КАК Оплата
+    ПО Аренды.ОснованиеАренды = Оплата.ОснованиеАренды
+        И Оплата.Активность = ИСТИНА</query>
+	</dataSet>
+	<parameter>
+		<name>ДатаПроверки</name>
+		<title xsi:type="v8:LocalStringType">
+			<v8:item>
+				<v8:lang>ru</v8:lang>
+				<v8:content>Дата проверки</v8:content>
+			</v8:item>
+		</title>
+		<valueType>
+			<v8:Type>xs:dateTime</v8:Type>
+			<v8:DateQualifiers>
+				<v8:DateFractions>DateTime</v8:DateFractions>
+			</v8:DateQualifiers>
+		</valueType>
+		<value xsi:type="xs:dateTime">0001-01-01T00:00:00</value>
+		<useRestriction>false</useRestriction>
+	</parameter>
+	<settingsVariant>
+		<dcsset:name>Основной</dcsset:name>
+		<dcsset:presentation xsi:type="xs:string">Основной</dcsset:presentation>
+		<dcsset:settings xmlns:style="http://v8.1c.ru/8.1/data/ui/style" xmlns:sys="http://v8.1c.ru/8.1/data/ui/fonts/system" xmlns:web="http://v8.1c.ru/8.1/data/ui/colors/web" xmlns:win="http://v8.1c.ru/8.1/data/ui/colors/windows">
+			<dcsset:selection>
+				<dcsset:item xsi:type="dcsset:SelectedItemField">
+					<dcsset:field>ОснованиеАренды</dcsset:field>
+				</dcsset:item>
+				<dcsset:item xsi:type="dcsset:SelectedItemField">
+					<dcsset:field>Автор</dcsset:field>
+				</dcsset:item>
+				<dcsset:item xsi:type="dcsset:SelectedItemField">
+					<dcsset:field>Магазин</dcsset:field>
+				</dcsset:item>
+				<dcsset:item xsi:type="dcsset:SelectedItemField">
+					<dcsset:field>СрокОплаты</dcsset:field>
+				</dcsset:item>
+				<dcsset:item xsi:type="dcsset:SelectedItemField">
+					<dcsset:field>СуммаКОплате</dcsset:field>
+				</dcsset:item>
+				<dcsset:item xsi:type="dcsset:SelectedItemField">
+					<dcsset:field>Оплачено</dcsset:field>
+				</dcsset:item>
+				<dcsset:item xsi:type="dcsset:SelectedItemField">
+					<dcsset:field>Долг</dcsset:field>
+				</dcsset:item>
+				<dcsset:item xsi:type="dcsset:SelectedItemField">
+					<dcsset:field>СтатусОплаты</dcsset:field>
+				</dcsset:item>
+			</dcsset:selection>
+			<dcsset:dataParameters>
+				<dcscor:item xsi:type="dcsset:SettingsParameterValue">
+					<dcscor:use>false</dcscor:use>
+					<dcscor:parameter>ДатаПроверки</dcscor:parameter>
+					<dcscor:value xsi:type="xs:dateTime">0001-01-01T00:00:00</dcscor:value>
+					<dcsset:userSettingID>cfca1f39-b27f-43ea-8db9-f929cc22886d</dcsset:userSettingID>
+				</dcscor:item>
+			</dcsset:dataParameters>
+			<dcsset:item xsi:type="dcsset:StructureItemGroup">
+				<dcsset:order>
+					<dcsset:item xsi:type="dcsset:OrderItemAuto"/>
+				</dcsset:order>
+				<dcsset:selection>
+					<dcsset:item xsi:type="dcsset:SelectedItemAuto"/>
+				</dcsset:selection>
+			</dcsset:item>
+		</dcsset:settings>
+	</settingsVariant>
+</DataCompositionSchema>
